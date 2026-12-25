@@ -64,7 +64,7 @@ const out = [
   '<style>\n' + read('css/styles.css') + '\n</style>',
   body,
   '<script>window.__MAPGAMES_INLINE__ = ' + JSON.stringify(inline) + '</script>',
-  ...['js/geo.js', 'js/data.js', 'js/engine.js', 'js/app.js']
+  ...['js/geo.js', 'js/data.js', 'js/imagery.js', 'js/engine.js', 'js/app.js']
     .map((f) => '<script>\n' + read(f) + '\n</script>'),
 ].join('\n');
 

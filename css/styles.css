@@ -731,3 +731,97 @@ circle.town {
   .prompt strong { font-size: 1.3rem; }
   .stats { gap: 0.8rem; }
 }
+
+/* ---------- satellite imagery (js/imagery.js) ---------- */
+/* Map controls are theme-tokened like everything else; the satellite overrides
+   below only retune the map itself so shapes read over a photo: fills go mostly
+   clear, borders go light, and the drawn reference layers step aside. */
+:root {
+  --target-line: var(--ink);
+  --point-fill: var(--land-active);
+  --point-stroke: var(--ink-soft);
+  --solved-fill-opacity: 1;
+  --imagery-filter: none;
+}
+:root[data-imagery="satellite"] {
+  --water: #0c1b22;
+  --land-bg: rgba(8, 12, 10, 0.32);
+  --land-active: rgba(255, 255, 255, 0.04);
+  --land-hover: rgba(255, 236, 170, 0.34);
+  --border: rgba(255, 255, 255, 0.5);
+  --region-line: rgba(255, 248, 226, 0.92);
+  --ref-road: rgba(255, 255, 255, 0.4);
+  --target-line: #fff7dc;
+  --point-fill: #fff7dc;
+  --point-stroke: #101614;
+  --solved-fill-opacity: 0.62;
+  --imagery-filter: saturate(1.08) brightness(0.92);
+}
+
+.imagery, .imagery-img { pointer-events: none; }
+.imagery-img { filter: var(--imagery-filter); }
+.town--line:not(.town--bg):not(.town--inactive) { stroke: var(--target-line); }
+circle.town--target { fill: var(--point-fill); stroke: var(--point-stroke); }
+.town--solved:not(.town--line), .town--missed:not(.town--line) { fill-opacity: var(--solved-fill-opacity); }
+[data-imagery="satellite"] .ref--water,
+[data-imagery="satellite"] .ref--parks { display: none; }
+[data-imagery="satellite"] .town-outline { stroke-width: 1.5; }
+[data-imagery="satellite"] .ctx { stroke-width: 0.8; }
+
+.imagery-controls {
+  position: absolute;
+  top: 0.8rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+}
+.imagery-toggle {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.4rem;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.imagery-toggle__opt { padding: 0.3rem 0.65rem; border-radius: 0.28rem; }
+.imagery-toggle[aria-pressed="false"] .imagery-toggle__opt--map,
+.imagery-toggle[aria-pressed="true"] .imagery-toggle__opt--sat {
+  background: var(--accent);
+  color: var(--panel);
+  font-weight: 600;
+}
+.imagery-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#imagery-source {
+  padding: 0.32rem 0.4rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.4rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+#imagery-status {
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.4rem;
+  background: var(--panel);
+  color: var(--ink-soft);
+}
+#imagery-credit {
+  position: absolute;
+  right: 4rem;
+  bottom: 0.35rem;
+  max-width: 50%;
+  font-size: 0.6rem;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  text-align: right;
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .imagery-controls { top: 0.5rem; right: 0.5rem; }
+  #imagery-source { max-width: 8.5rem; }
+}

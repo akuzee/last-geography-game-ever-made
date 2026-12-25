@@ -81,9 +81,47 @@
         }
       } else runStart = -1;
     }
-    if (bestLen < 30) return (lon) => lon; // no meaningful gap (true world map)
+    if (bestLen < 30) return Object.assign((lon) => lon, { g: null }); // true world map
     const g = ((bestStart + bestLen / 2) % 360) - 180; // cut meridian inside the gap
-    return (lon) => ((((lon - g) % 360) + 360) % 360) - 180;
+    return Object.assign((lon) => ((((lon - g) % 360) + 360) % 360) - 180, { g });
+  }
+
+  // inverse of naturalEarth1: Newton on the latitude polynomial, then lon is linear.
+  // Returns null outside the projected globe outline.
+  const NE_MAX_Y = naturalEarth1(0, 90)[1];
+  function naturalEarth1Inverse(x, y) {
+    if (Math.abs(y) > NE_MAX_Y) return null; // Newton wanders off past the poles
+    let p = y;
+    for (let i = 0; i < 25; i++) {
+      const p2 = p * p, p4 = p2 * p2;
+      const f = p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4))) - y;
+      const df = 1.007226 + p2 * (3 * 0.015085 + p4 * (7 * -0.044475 + 9 * 0.028874 * p2 - 11 * 0.005916 * p4));
+      const step = f / df;
+      p -= step;
+      if (Math.abs(step) < 1e-9) break;
+    }
+    if (!(Math.abs(p) <= Math.PI / 2 + 1e-9)) return null;
+    const p2 = p * p, p4 = p2 * p2;
+    const l = x / (0.8707 - 0.131979 * p2 - 0.013791 * p4 + p4 * p4 * p2 * (0.003971 - 0.001529 * p2));
+    if (!(Math.abs(l) <= Math.PI + 1e-9)) return null;
+    return [l / RAD, p / RAD];
+  }
+
+  /*
+   * A scene's frame is everything needed to go back from SVG coordinates to the
+   * globe (used to reproject imagery under the map). Longitudes come back
+   * *unwrapped*: continuous across the cut meridian, possibly outside ±180.
+   */
+  function unproject(frame, sx, sy) {
+    const x = frame.minX + sx / frame.scale, y = frame.maxY - sy / frame.scale;
+    let ll;
+    if (frame.world) {
+      ll = naturalEarth1Inverse(x, y);
+      if (!ll) return null;
+    } else {
+      ll = [x / frame.k, y];
+    }
+    return [frame.g == null ? ll[0] : ll[0] + 180 + frame.g, ll[1]];
   }
 
   /*
@@ -133,6 +171,7 @@
     const world = (b.maxLon - b.minLon) > 110 || (b.maxLat - b.minLat) > 65;
     const project = world ? naturalEarth1 : equirectCos((b.minLat + b.maxLat) / 2);
     const raw = (lon, lat) => project(cut(lon), lat);
+    const midLat = (b.minLat + b.maxLat) / 2;
 
     // fit box: sample the bounds rectangle's edges through the projection
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -186,11 +225,12 @@
 
     return {
       width, height,
+      frame: { world, k: Math.cos(midLat * RAD), g: cut.g, minX, maxY, scale },
       shapes,
       context: (context || []).map((f) => toPath(f.geometry)),
       reference,
     };
   }
 
-  return { lonLatBounds, buildScene, naturalEarth1, equirectCos };
+  return { lonLatBounds, buildScene, naturalEarth1, naturalEarth1Inverse, equirectCos, unproject };
 });

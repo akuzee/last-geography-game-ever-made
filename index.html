@@ -180,6 +180,16 @@
       <span><i class="k3"></i>Revealed</span>
     </div>
 
+    <div class="imagery-controls">
+      <button id="btn-imagery" class="imagery-toggle" aria-pressed="false">
+        <span class="imagery-toggle__opt imagery-toggle__opt--map">Map</span>
+        <span class="imagery-toggle__opt imagery-toggle__opt--sat">Satellite</span>
+      </button>
+      <select id="imagery-source" aria-label="Imagery source" hidden></select>
+      <span id="imagery-status" role="status" hidden></span>
+    </div>
+    <div id="imagery-credit" hidden></div>
+
     <div class="zoom-controls">
       <button id="btn-zoom-in" aria-label="Zoom in">+</button>
       <button id="btn-zoom-out" aria-label="Zoom out">−</button>
@@ -205,6 +215,7 @@
 
   <script src="js/geo.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/imagery.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
 </body>

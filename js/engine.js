@@ -64,6 +64,7 @@
       { bounds: quiz.bounds, reference: quiz.reference });
     home = { x: 0, y: 0, w: scene.width, h: scene.height };
     view = { ...home };
+    if (window.Imagery) Imagery.mount({ svg, layer, frame: scene.frame, home });
     minW = scene.width / 60;
     shapeById = new Map();
     nameById = new Map();
@@ -154,6 +155,7 @@
   // ---------- zoom & pan ----------
   function applyView() {
     svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+    if (window.Imagery) Imagery.view(view);
     if (circles.length) {
       const r = Math.max(POINT_R * (view.w / home.w), home.w / 900);
       for (const c of circles) c.setAttribute('r', r);
@@ -397,6 +399,7 @@
       clearInterval(timerId);
       clearTimeout(revealTimer);
       clearTimeout(wrongLabelTimer);
+      if (window.Imagery) Imagery.unmount();
       if (el) {
         el.endPanel.hidden = true;
         el.wrongLabel.hidden = true;
