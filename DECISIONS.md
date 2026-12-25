@@ -142,6 +142,26 @@ silently did nothing — typing "5" into a visible "How many" box while the mode
 "Everything" looked like a broken filter. `.builder [hidden] { display: none !important }`
 is load-bearing; don't remove it.
 
+## 11. Satellite imagery is reprojected, not overlaid
+
+Web tiles are Web Mercator; our maps are equirectangular or Natural Earth (§5). Laying
+tiles under the SVG would only line up at city scale and would be badly wrong for the
+world map. Instead `js/imagery.js` stitches a tile mosaic and reprojects it onto a canvas
+in the scene's own projection (`Geo.unproject` and `scene.frame` give the way back), then
+inserts it into the SVG as an `<image>` so zoom and pan need no extra code. Equirectangular
+is separable, so it costs one `drawImage` per row; Natural Earth needs one Newton solve per
+row and a per-pixel lookup. A base image covers home view plus the zoom-out margin, and a
+detail image re-renders for the viewport once a zoomed view settles.
+
+All three sources (Esri, EOX Sentinel-2 cloudless, NASA GIBS) are free, keyless and send
+CORS headers, which is a hard requirement: tiles are read back from a canvas. Missing
+tiles fall back to another source, then to an upscaled parent tile. Esri's flat grey
+"no data" placeholder arrives as a 200 and is detected by its lack of variance. There are
+no labels in any source, so imagery can't leak answers.
+
+**Costs:** needs the network, and sandboxes whose CSP blocks the tile hosts (some artifact
+hosts) just show the vector map with a status note.
+
 ---
 
 ## Operational notes

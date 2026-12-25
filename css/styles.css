@@ -824,4 +824,7 @@ circle.town--target { fill: var(--point-fill); stroke: var(--point-stroke); }
 @media (max-width: 640px) {
   .imagery-controls { top: 0.5rem; right: 0.5rem; }
   #imagery-source { max-width: 8.5rem; }
+  .imagery-controls { flex-wrap: wrap; justify-content: flex-end; left: 0.5rem; }
+  /* the legend owns the bottom-left on a phone; credit sits under the controls */
+  #imagery-credit { top: 3.1rem; bottom: auto; right: 0.5rem; max-width: 70%; }
 }

@@ -21,7 +21,7 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const STORE_KEY = 'mapgames.imagery';
   const MAX_LAT = 85.0511287798;
-  const MAX_TILES = 96;
+  const MAX_TILES = 160;
   const POLAR = [226, 233, 238]; // fill past Mercator's ±85° edge (it's ice anyway)
 
   // every source is CORS-enabled — required, since tiles are read back from a canvas
@@ -66,7 +66,7 @@
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.decoding = 'async';
-      const t = setTimeout(() => resolve(null), 15000);
+      const t = setTimeout(() => resolve(null), 6000);
       img.onload = () => { clearTimeout(t); resolve(img); };
       img.onerror = () => { clearTimeout(t); resolve(null); };
       img.src = url;
@@ -99,9 +99,12 @@
   function fetchTile(source, z, x, y) {
     const key = `${source}/${z}/${x}/${y}`;
     if (!tileCache.has(key)) {
-      if (tileCache.size > 900) tileCache.delete(tileCache.keys().next().value);
-      tileCache.set(key, loadImage(SOURCES[source].url(z, x, y)).then((img) =>
-        img && z >= 10 && source === 'esri' && looksLikePlaceholder(img) ? null : img));
+      if (tileCache.size > 400) tileCache.delete(tileCache.keys().next().value);
+      tileCache.set(key, loadImage(SOURCES[source].url(z, x, y)).then((img) => {
+        // a network failure may be transient, so forget it; a placeholder is permanent
+        if (!img) tileCache.delete(key);
+        return img && z >= 10 && source === 'esri' && looksLikePlaceholder(img) ? null : img;
+      }));
     }
     return tileCache.get(key);
   }
@@ -148,9 +151,16 @@
       }
     }
     if (minLon === Infinity) return null;
-    if (frame.world) { // the outline's edge can hide between samples
+    if (frame.world) {
+      // latitude depends on y alone, so take it exactly from the rect's top and
+      // bottom rows; sampling misses the outline's curved top and leaves the Arctic
+      // outside the mosaic
+      const yLimit = Geo.naturalEarth1(0, 90)[1];
+      const latAt = (sy) => Geo.naturalEarth1Inverse(0,
+        Math.max(-yLimit, Math.min(yLimit, frame.maxY - sy / frame.scale)))[1];
+      maxLat = latAt(rect.y); minLat = latAt(rect.y + rect.h);
+      // the outline's flanks can hide between samples
       minLon = Math.max(minLon - 3, (frame.g == null ? -180 : frame.g)); maxLon += 3;
-      minLat = Math.max(-90, minLat - 3); maxLat = Math.min(90, maxLat + 3);
     }
     return { minLon, maxLon, minLat, maxLat };
   }
@@ -215,6 +225,7 @@
       for (let j = 0; j < outH; j++) {
         const latTop = rawY(rect.y + (rect.h * j) / outH);
         const latBot = rawY(rect.y + (rect.h * (j + 1)) / outH);
+        if (latBot >= 90 || latTop <= -90) continue; // off the globe: leave clear
         if (latBot >= MAX_LAT || latTop <= -MAX_LAT) {
           octx.fillStyle = `rgb(${POLAR})`;
           octx.fillRect(0, j, outW, 1);
@@ -238,6 +249,7 @@
       const lat = ll0[1], p = lat * Math.PI / 180, p2 = p * p, p4 = p2 * p2;
       const xk = 0.8707 - 0.131979 * p2 - 0.013791 * p4 + p4 * p4 * p2 * (0.003971 - 0.001529 * p2);
       const polar = Math.abs(lat) > MAX_LAT;
+      const polarFade = polar ? Math.min(1, (Math.abs(lat) - MAX_LAT) / 3) : 0;
       const my = mercY(lat) * size - oy - 0.5;
       const y0 = Math.max(0, Math.min(SH - 1, Math.floor(my))), y1 = Math.min(SH - 1, y0 + 1), fy = Math.min(1, Math.max(0, my - y0));
       for (let i = 0; i < outW; i++) {
@@ -245,14 +257,15 @@
         if (Math.abs(l) > Math.PI) continue;
         const o = (j * outW + i) * 4;
         d[o + 3] = 255;
-        if (polar) { d[o] = POLAR[0]; d[o + 1] = POLAR[1]; d[o + 2] = POLAR[2]; continue; }
         const mx = mercX(unwrap(l * 180 / Math.PI)) * size - ox - 0.5;
         const x0 = Math.max(0, Math.min(SW - 1, Math.floor(mx))), x1 = Math.min(SW - 1, x0 + 1), fx = Math.min(1, Math.max(0, mx - x0));
         const a = (y0 * SW + x0) * 4, b = (y0 * SW + x1) * 4, c = (y1 * SW + x0) * 4, e = (y1 * SW + x1) * 4;
         for (let k = 0; k < 3; k++) {
           const top = sd[a + k] + (sd[b + k] - sd[a + k]) * fx;
           const bot = sd[c + k] + (sd[e + k] - sd[c + k]) * fx;
-          d[o + k] = top + (bot - top) * fy;
+          const v = top + (bot - top) * fy;
+          // past Mercator's edge: fade the last real row into ice instead of a hard band
+          d[o + k] = polar ? v + (POLAR[k] - v) * polarFade : v;
         }
       }
     }
@@ -293,37 +306,41 @@
     node.dataset.key = rect.key;
   }
 
-  let pending = 0, failed = false;
   async function renderInto(slot, rect, outW, outH) {
-    const token = m.token, seq = ++m.seq[slot];
+    const mount = m, token = m.token, seq = ++m.seq[slot];
     const stale = () => !m || m.token !== token || m.seq[slot] !== seq;
     const src = SOURCES[settings.source];
     const ext = geoExtent(m.frame, rect);
     if (!ext) return;
     const z = pickZoom(ext, outW, outH, src.maxZ);
-    rect.key = `${settings.source}|${z}|${rect.x.toFixed(2)},${rect.y.toFixed(2)},${rect.w.toFixed(2)}`;
+    rect.key = `${settings.source}|${z}|${outW}x${outH}|${rect.x.toFixed(2)},${rect.y.toFixed(2)},${rect.w.toFixed(2)}`;
     if (m[slot]?.dataset.key === rect.key) return;
-    pending++; setStatus('Loading imagery…');
+    mount.pending++; setStatus('Loading imagery…');
     try {
       const mosaic = await buildMosaic(settings.source, ext, z, stale);
       if (stale()) return;
       if (!mosaic.drawn) { // offline, or a sandbox whose CSP blocks the tile hosts
-        failed = true;
+        mount.failed = true;
         return;
       }
       const canvas = reproject(m.frame, rect, outW, outH, mosaic);
-      const url = await toUrl(canvas, m.frame.world);
+      const overPole = !m.frame.world && (Geo.unproject(m.frame, 0, rect.y)[1] > 90 ||
+        Geo.unproject(m.frame, 0, rect.y + rect.h)[1] < -90);
+      const url = await toUrl(canvas, m.frame.world || overPole);
       if (!url) return;
       if (stale()) { URL.revokeObjectURL(url); return; }
       placeImage(slot, url, rect);
+      mount.loaded = true;
+      applySettingsToDom();
     } catch (err) {
       // a tainted canvas or a dead network leaves the vector map as it was
       console.warn('imagery:', err);
     } finally {
-      pending--;
-      if (!pending) {
-        setStatus(failed ? 'Satellite imagery couldn’t load' : '');
-        failed = false;
+      // a quiz that was left mid-load must not touch the next one's status
+      if (--mount.pending === 0 && m === mount) {
+        setStatus(mount.failed ? 'Satellite imagery couldn’t load' : '');
+        if (mount.failed && !mount.loaded) applySettingsToDom();
+        mount.failed = false;
       }
     }
   }
@@ -334,8 +351,17 @@
     return { w: Math.max(400, r.width * dpr), h: Math.max(300, r.height * dpr) };
   }
 
+  // what the svg really shows for a view: `meet` letterboxes, so a tall map in a
+  // wide window shows well beyond view.w (and vice versa)
+  function visibleRect(v) {
+    const r = m.svg.getBoundingClientRect();
+    const aspect = r.width && r.height ? r.width / r.height : v.w / v.h;
+    const w = Math.max(v.w, v.h * aspect), h = Math.max(v.h, v.w / aspect);
+    return { x: v.x - (w - v.w) / 2, y: v.y - (h - v.h) / 2, w, h };
+  }
+
   function renderBase() {
-    const { home } = m;
+    const home = visibleRect(m.home);
     // zoom-out reaches 1.5× home, so cover that margin too
     const rect = { x: home.x - home.w * 0.25, y: home.y - home.h * 0.25, w: home.w * 1.5, h: home.h * 1.5 };
     const px = pixelBudget();
@@ -346,7 +372,7 @@
   }
 
   function renderDetail() {
-    const { view, home } = m;
+    const view = visibleRect(m.view), home = visibleRect(m.home);
     if (view.w > home.w * 0.75) { // base is sharp enough; drop any stale detail
       if (m.detail) { URL.revokeObjectURL(m.detail.dataset.url); m.detail.remove(); m.detail = null; }
       m.seq.detail++;
@@ -377,7 +403,9 @@
   }
 
   function applySettingsToDom() {
-    document.documentElement.dataset.imagery = settings.on ? 'satellite' : 'map';
+    // satellite styling over no imagery is just a dark, unreadable map
+    const dead = m && m.failed && !m.loaded && !m.pending;
+    document.documentElement.dataset.imagery = settings.on && !dead ? 'satellite' : 'map';
     const btn = document.getElementById('btn-imagery');
     if (btn) {
       btn.setAttribute('aria-pressed', String(settings.on));
@@ -386,7 +414,7 @@
     const sel = document.getElementById('imagery-source');
     if (sel) { sel.value = settings.source; sel.hidden = !settings.on; }
     const credit = document.getElementById('imagery-credit');
-    if (credit) { credit.textContent = SOURCES[settings.source].credit; credit.hidden = !settings.on; }
+    if (credit) { credit.textContent = SOURCES[settings.source].credit; credit.hidden = !settings.on || dead; }
   }
 
   function set(patch) {
@@ -412,7 +440,7 @@
     }
     document.addEventListener('keydown', (ev) => {
       if (ev.key !== 's' && ev.key !== 'S') return;
-      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat) return;
       if (ev.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (document.getElementById('view-play')?.hidden) return;
       set({ on: !settings.on });
@@ -422,11 +450,13 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindControls);
   else bindControls();
 
+  // the map's box changes on window resizes and also when the header reflows
+  // (fonts, a wrapping HUD on phones), so watch the element itself
   let resizeTimer = null;
-  window.addEventListener('resize', () => {
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (m && settings.on) { m.seq.base++; m.base && (m.base.dataset.key = ''); refresh(); } }, 400);
-  });
+    resizeTimer = setTimeout(() => { if (m && settings.on) refresh(); }, 300);
+  }) : null;
 
   window.Imagery = {
     SOURCES,
@@ -438,10 +468,11 @@
       group.classList.add('imagery');
       layer.prepend(group);
       m = { svg, group, frame, home: { ...home }, view: { ...home }, base: null, detail: null,
-        seq: { base: 0, detail: 0 }, token: Symbol('mount') };
+        seq: { base: 0, detail: 0 }, token: Symbol('mount'), pending: 0, failed: false, loaded: false };
       applySettingsToDom();
       // wait a frame so the svg has its laid-out size for the pixel budget
       requestAnimationFrame(() => refresh());
+      resizeObserver?.observe(svg);
     },
     view(v) {
       if (!m) return;
@@ -453,9 +484,9 @@
       clearTimeout(settleTimer);
       if (!m) return;
       clearImages();
+      resizeObserver?.unobserve(m.svg);
       m.group.remove();
       m = null;
-      pending = 0;
       setStatus('');
     },
   };

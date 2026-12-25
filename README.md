@@ -38,6 +38,9 @@ but that takes hours and leans on volunteer-run servers, so prefer the download.
 - A wrong click briefly names the thing you actually clicked — misses teach you the map.
 - Muted shapes are context only (not in the quiz) and aren't clickable.
 - Scroll to zoom, drag to pan. Hovering solved/revealed shapes shows their name.
+- **Map / Satellite** (top right, or press `S`) swaps the drawn map for real imagery on any
+  quiz, from the whole world down to a neighborhood. Pick Esri, Sentinel-2 cloudless, or
+  NASA Blue Marble. `?imagery=satellite` deep-links it.
 - At the end: play again with everything, or retry only what you missed.
 
 ## Project layout
@@ -48,6 +51,7 @@ css/styles.css        theme tokens (light + dark) and all styling
 js/geo.js             projections + GeoJSON→SVG scene building (pure, node-testable)
 js/data.js            pack loading + quiz-config resolution (pure-ish, node-testable)
 js/engine.js          the game loop: rendering, zoom/pan, guesses, scoring
+js/imagery.js         satellite underlay: tile mosaics reprojected into the map's projection
 js/app.js             routing, library, builder UI
 data/index.json       catalog of packs + menu lists (generated)
 data/groups.json      membership lists (NATO, EU, G7, G20, ASEAN) by ISO A3 (generated)

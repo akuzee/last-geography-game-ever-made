@@ -22,6 +22,7 @@ A server is required: packs load via `fetch`, which `file://` blocks.
 | `js/data.js` | Pack loading; resolves a quiz config into a renderable quiz |
 | `js/geo.js` | Projections, antimeridian cut, GeoJSON → SVG paths. Pure, node-testable |
 | `js/engine.js` | Rendering + the game loop (guessing, scoring, zoom/pan, hover) |
+| `js/imagery.js` | Satellite underlay: tiles reprojected into the scene's projection, plus its toggle |
 | `css/styles.css` | Theme tokens (light/dark) and all styling |
 | `tools/build-packs.mjs` | The data pipeline — one function per step |
 | `tools/cities.json` | The cities that get their own OSM layer fetch |
