@@ -1,4 +1,4 @@
-# Map Games
+# Last geography game ever made
 
 Seterra-style blank-map quizzes at any scale — countries and capitals, states and
 provinces, US counties and townships and ZIP codes, and city layers like neighborhoods,

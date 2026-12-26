@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const REPO = process.env.MAPGAMES_REPO || 'akuzee/map-games';
+const REPO = process.env.MAPGAMES_REPO || 'akuzee/last-geography-game-ever-made';
 const API = `https://api.github.com/repos/${REPO}/releases/latest`;
 
 const args = process.argv.slice(2);

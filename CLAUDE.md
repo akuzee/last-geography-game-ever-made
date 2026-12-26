@@ -1,4 +1,4 @@
-# Working on Map Games
+# Working on Last geography game ever made (was Map Games)
 
 Orientation for an AI agent (or a human) picking this up cold. Read
 [DECISIONS.md](DECISIONS.md) before changing architecture — it records why things are the

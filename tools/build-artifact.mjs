@@ -58,7 +58,7 @@ const body = html.match(/<body>([\s\S]*)<\/body>/)[1]
 const fontsLink = html.match(/<link rel="stylesheet" href="https:\/\/fonts[^>]+>/)[0];
 
 const out = [
-  '<title>Map Games</title>',
+  '<title>Last geography game ever made</title>',
   '<meta name="viewport" content="width=device-width, initial-scale=1">',
   fontsLink,
   '<style>\n' + read('css/styles.css') + '\n</style>',
